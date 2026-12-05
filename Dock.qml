@@ -112,7 +112,29 @@ Item {
     return dict[key] !== undefined ? dict[key] : String(key || "")
   }
 
+  property bool savePending: false
+  property string lastWrittenJson: ""
+
+  Timer {
+    id: saveDebounce
+    interval: 150
+    repeat: false
+    onTriggered: root.flushSettingsSave()
+  }
+
+  Process {
+    id: saveProc
+    onExited: {
+      if (root.savePending) {
+        root.savePending = false
+        Qt.callLater(root.flushSettingsSave)
+      }
+    }
+  }
+
   function loadBetterDockSettings(content) {
+    if (saveProc.running || saveDebounce.running || root.savePending) return
+    if (root.lastWrittenJson && String(content || "").trim() === root.lastWrittenJson.trim()) return
     try {
       var d = JSON.parse(content)
       if (d) {
@@ -139,13 +161,13 @@ Item {
         }
         if (d.openSettings === true) {
           root.openSettings()
-          Qt.callLater(root.saveSettings)
+          Qt.callLater(function() { root.saveSettings(true) })
         }
       }
     } catch (e) {}
   }
 
-  function saveSettings() {
+  function buildSettingsJson() {
     var data = {
       opacity: Math.round(root.dockOpacity * 100) / 100,
       iconSize: root.dockIconSize,
@@ -162,8 +184,33 @@ Item {
       autohide: root.dockAutohide,
       pinned: root.pinnedApps
     }
-    var jsonStr = JSON.stringify(data, null, 2)
-    Quickshell.execDetached(["bash", "-c", "tmp=\"$HOME/.config/omarchy/.betterdock.json.tmp.$$\"; printf '%s\\n' " + Util.shellQuote(jsonStr) + " > \"$tmp\" && mv -f \"$tmp\" \"$HOME/.config/omarchy/betterdock.json\""])
+    return JSON.stringify(data, null, 2)
+  }
+
+  function flushSettingsSave() {
+    if (saveProc.running) {
+      root.savePending = true
+      return
+    }
+    var jsonStr = root.buildSettingsJson()
+    root.lastWrittenJson = jsonStr
+    saveProc.command = [
+      "bash",
+      "-c",
+      "tmp=\"$HOME/.config/omarchy/.betterdock.json.tmp.$$\"; printf '%s\\n' \"$1\" > \"$tmp\" && mv -f \"$tmp\" \"$HOME/.config/omarchy/betterdock.json\"",
+      "bash",
+      jsonStr
+    ]
+    saveProc.running = true
+  }
+
+  function saveSettings(immediate) {
+    if (immediate === true) {
+      saveDebounce.stop()
+      root.flushSettingsSave()
+    } else {
+      saveDebounce.restart()
+    }
   }
 
   function resetSettings() {
@@ -180,7 +227,7 @@ Item {
     root.allWorkspaces = false
     root.dockPosition = "bottom"
     root.dockAutohide = false
-    root.saveSettings()
+    root.saveSettings(true)
   }
 
   function openSettings() {
@@ -189,6 +236,7 @@ Item {
 
   function closeSettings() {
     root.settingsOpened = false
+    root.saveSettings(true)
   }
 
   FileView {
@@ -197,7 +245,11 @@ Item {
     watchChanges: true
     printErrors: false
     onLoaded: root.loadBetterDockSettings(text())
-    onFileChanged: reload()
+    onFileChanged: {
+      if (!saveProc.running && !saveDebounce.running && !root.savePending) {
+        reload()
+      }
+    }
     onLoadFailed: function() {}
   }
 
@@ -207,12 +259,12 @@ Item {
 
   function setPosition(pos) {
     root.dockPosition = DockModel.normalizePosition(pos)
-    root.saveSettings()
+    root.saveSettings(true)
   }
 
   function setAutohide(val) {
     root.dockAutohide = !!val
-    root.saveSettings()
+    root.saveSettings(true)
   }
 
   // The dock's order for the session, as desktop ids, set when the user moves
@@ -480,7 +532,7 @@ Item {
       if (id && normalized.indexOf(id) === -1) normalized.push(id)
     }
     root.pinnedApps = normalized
-    root.saveSettings()
+    root.saveSettings(true)
   }
 
   function moveItem(fromIndex, toIndex) {
@@ -563,6 +615,13 @@ Item {
     refresh()
     syncItemModel()
     ensureDockBlur()
+  }
+
+  Component.onDestruction: {
+    if (saveDebounce.running) {
+      saveDebounce.stop()
+      root.flushSettingsSave()
+    }
   }
 
   Process {

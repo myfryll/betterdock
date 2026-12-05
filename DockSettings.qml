@@ -19,9 +19,6 @@ Item {
   function close() {
     if (root.dock) {
       root.dock.closeSettings()
-      if (typeof root.dock.saveSettings === "function") {
-        root.dock.saveSettings()
-      }
     }
   }
 
@@ -626,7 +623,7 @@ Item {
                     Rectangle {
                       width: parent.width / 2
                       height: parent.height
-                      radius: parent.radius
+                      radius: alignSelector.radius
                       color: (!root.dock || root.dock.dockAlignment !== "left") ? Commons.Color.accent : "transparent"
 
                       Text {
@@ -654,7 +651,7 @@ Item {
                     Rectangle {
                       width: parent.width / 2
                       height: parent.height
-                      radius: parent.radius
+                      radius: alignSelector.radius
                       color: (root.dock && root.dock.dockAlignment === "left") ? Commons.Color.accent : "transparent"
 
                       Text {

@@ -33,11 +33,10 @@ Install directly using the Omarchy CLI:
 omarchy plugin add https://github.com/myfryll/betterdock.git --enable
 ```
 
-If you previously had the default dock enabled, disable it to prevent overlapping:
+BetterDock runs completely standalone using its own config (`~/.config/omarchy/betterdock.json`), Wayland namespaces (`betterdock*`), and IPC target (`myfryll.betterdock`), so no shell restart or disabling of the default dock is required. Optionally, if you don't want both docks visible at the same time, you can disable the built-in dock:
 
 ```bash
 omarchy plugin disable omarchy.dock
-omarchy restart shell
 ```
 
 ---
@@ -131,11 +130,10 @@ omarchy plugin remove myfryll.betterdock
 omarchy plugin add https://github.com/myfryll/betterdock.git --enable
 ```
 
-Если ранее использовался стандартный док, отключите его во избежание наложений:
+BetterDock работает полностью автономно со своим конфигом (`~/.config/omarchy/betterdock.json`), собственными Wayland-пространствами имён (`betterdock*`) и IPC (`myfryll.betterdock`), поэтому перезапуск shell или отключение стандартного дока не требуются. При желании, чтобы два дока не отображались одновременно, можно отключить встроенный:
 
 ```bash
 omarchy plugin disable omarchy.dock
-omarchy restart shell
 ```
 
 ---
