@@ -195,7 +195,7 @@ PanelWindow {
     return Math.max(window.gap, Math.min(window.height - popup.height - window.gap, center - popup.height / 2))
   }
 
-  visible: true
+  visible: !dock || dock.blurRuleReady
   color: "transparent"
   WlrLayershell.namespace: "betterdock"
   WlrLayershell.layer: WlrLayer.Top

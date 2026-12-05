@@ -607,14 +607,46 @@ Item {
     for (var j = 0; j < workspaces.length; j++) root.readMode(workspaces[j].id)
   }
 
-  function ensureDockBlur() {
-    Quickshell.execDetached(["hyprctl", "eval", "hl.layer_rule({ match = { namespace = \"^betterdock$\" }, blur = true, ignore_alpha = 0.05 })"])
+  property bool blurRuleReady: false
+  property bool blurRemapPending: false
+
+  Timer {
+    id: blurFallbackTimer
+    interval: 500
+    repeat: false
+    onTriggered: root.blurRuleReady = true
+  }
+
+  Process {
+    id: blurProc
+    command: [
+      "hyprctl",
+      "-r",
+      "eval",
+      "pcall(function() require(\"default.hypr.glass\")() end); hl.layer_rule({ name = \"betterdock-glass\", match = { namespace = \"^betterdock$\" }, blur = true, ignore_alpha = 0.05, no_anim = true, animation = \"none\" })"
+    ]
+    onExited: {
+      blurFallbackTimer.stop()
+      if (root.blurRemapPending) {
+        root.blurRemapPending = false
+        root.blurRuleReady = false
+        Qt.callLater(function() { root.blurRuleReady = true })
+      } else {
+        root.blurRuleReady = true
+      }
+    }
+  }
+
+  function ensureDockBlur(remapAfter) {
+    if (remapAfter === true) root.blurRemapPending = true
+    if (!root.blurRuleReady && !blurFallbackTimer.running) blurFallbackTimer.start()
+    if (!blurProc.running) blurProc.running = true
   }
 
   Component.onCompleted: {
     refresh()
     syncItemModel()
-    ensureDockBlur()
+    ensureDockBlur(false)
   }
 
   Component.onDestruction: {
@@ -672,7 +704,10 @@ Item {
     target: Hyprland
     function onRawEvent(event) {
       var name = event ? String(event.name) : ""
-      if (name === "configreloaded") root.refresh()
+      if (name === "configreloaded") {
+        root.refresh()
+        root.ensureDockBlur(true)
+      }
       // Hyprland's window and workspace lists do not follow fullscreen on
       // their own.
       else if (name === "fullscreen") {
