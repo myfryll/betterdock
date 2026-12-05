@@ -73,29 +73,7 @@ Item {
       Util.execDetached("omarchy-webapp-remove " + Util.shellQuote(String(desktopId || "")))
     }
   }
-  property var userConfigDock: ({})
-
-  function loadUserConfig(content) {
-    if (!content) return
-    try {
-      var parsed = JSON.parse(content)
-      if (parsed && parsed.dock) {
-        root.userConfigDock = parsed.dock
-      }
-    } catch (e) {}
-  }
-
-  FileView {
-    id: userConfigFile
-    path: Quickshell.env("HOME") + "/.config/omarchy/shell.json"
-    watchChanges: true
-    printErrors: false
-    onLoaded: root.loadUserConfig(text())
-    onFileChanged: reload()
-    onLoadFailed: function() {}
-  }
-
-  // BetterDock Customization Preferences
+  // BetterDock Customization Preferences & Independent State
   property real dockOpacity: 0.72
   property int dockIconSize: Math.round(36 * Style.fontScale)
   property int dockCornerRadius: 12
@@ -107,13 +85,38 @@ Item {
   property bool fullWidth: false
   property bool floatingPanel: false
   property bool allWorkspaces: false
+  property string dockPosition: "bottom"
+  property bool dockAutohide: false
+  property var pinnedApps: []
   property bool settingsOpened: false
+
+  function tr(key) {
+    var ru = root.dockLanguage === "ru"
+    var dict = {
+      positionTop: ru ? "Сверху" : "Top",
+      positionBottom: ru ? "Снизу" : "Bottom",
+      positionLeft: ru ? "Слева" : "Left",
+      positionRight: ru ? "Справа" : "Right",
+      autoHide: ru ? "Автоскрытие" : "Auto-hide",
+      newWindow: ru ? "Новое окно" : "New Window",
+      removeFromDock: ru ? "Убрать из дока" : "Remove from Dock",
+      keepInDock: ru ? "Закрепить в доке" : "Keep in Dock",
+      quit: ru ? "Закрыть" : "Quit",
+      searchApps: ru ? "Поиск приложений…" : "Search apps…",
+      noAppsMatch: ru ? "Нет приложений по запросу «%1»" : "No apps match “%1”",
+      open: ru ? "Открыть" : "Open",
+      uninstall: ru ? "Удалить" : "Uninstall",
+      uninstallConfirm: ru ? "Удалить %1?" : "Uninstall %1?",
+      cancel: ru ? "Отмена" : "Cancel"
+    }
+    return dict[key] !== undefined ? dict[key] : String(key || "")
+  }
 
   function loadBetterDockSettings(content) {
     try {
       var d = JSON.parse(content)
       if (d) {
-        if (typeof d.opacity === "number") root.dockOpacity = Math.max(0.1, Math.min(1.0, d.opacity))
+        if (typeof d.opacity === "number") root.dockOpacity = Math.max(0.0, Math.min(1.0, d.opacity))
         if (typeof d.iconSize === "number") root.dockIconSize = Math.max(24, Math.min(56, d.iconSize))
         if (typeof d.cornerRadius === "number") root.dockCornerRadius = Math.max(0, Math.min(32, Math.round(d.cornerRadius)))
         if (typeof d.alignment === "string" && (d.alignment === "left" || d.alignment === "center")) root.dockAlignment = d.alignment
@@ -124,8 +127,19 @@ Item {
         if (typeof d.fullWidth === "boolean") root.fullWidth = d.fullWidth
         if (typeof d.floatingPanel === "boolean") root.floatingPanel = d.floatingPanel
         if (typeof d.allWorkspaces === "boolean") root.allWorkspaces = d.allWorkspaces
+        if (typeof d.position === "string") root.dockPosition = DockModel.normalizePosition(d.position)
+        if (typeof d.autohide === "boolean") root.dockAutohide = d.autohide
+        if (Array.isArray(d.pinned)) {
+          var normalized = []
+          for (var i = 0; i < d.pinned.length; i++) {
+            var id = DockModel.normalizeId(d.pinned[i])
+            if (id && normalized.indexOf(id) === -1) normalized.push(id)
+          }
+          root.pinnedApps = normalized
+        }
         if (d.openSettings === true) {
           root.openSettings()
+          Qt.callLater(root.saveSettings)
         }
       }
     } catch (e) {}
@@ -143,10 +157,13 @@ Item {
       hideOnMaximized: root.hideOnMaximized,
       fullWidth: root.fullWidth,
       floatingPanel: root.floatingPanel,
-      allWorkspaces: root.allWorkspaces
+      allWorkspaces: root.allWorkspaces,
+      position: root.position,
+      autohide: root.dockAutohide,
+      pinned: root.pinnedApps
     }
     var jsonStr = JSON.stringify(data, null, 2)
-    Quickshell.execDetached(["bash", "-c", "printf '%s\\n' " + Util.shellQuote(jsonStr) + " > ~/.config/omarchy/betterdock.json"])
+    Quickshell.execDetached(["bash", "-c", "tmp=\"$HOME/.config/omarchy/.betterdock.json.tmp.$$\"; printf '%s\\n' " + Util.shellQuote(jsonStr) + " > \"$tmp\" && mv -f \"$tmp\" \"$HOME/.config/omarchy/betterdock.json\""])
   }
 
   function resetSettings() {
@@ -161,6 +178,8 @@ Item {
     root.fullWidth = false
     root.floatingPanel = false
     root.allWorkspaces = false
+    root.dockPosition = "bottom"
+    root.dockAutohide = false
     root.saveSettings()
   }
 
@@ -182,30 +201,18 @@ Item {
     onLoadFailed: function() {}
   }
 
-  readonly property var dockConfig: {
-    if (root.userConfigDock && (root.userConfigDock.position !== undefined || root.userConfigDock.autohide !== undefined))
-      return root.userConfigDock
-    if (shell && shell.shellConfig && shell.shellConfig.dock)
-      return shell.shellConfig.dock
-    return ({})
-  }
-  readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock
-    ? shell.defaultsConfig.dock
-    : ({ "position": "bottom", "pinned": [] })
-  readonly property string position: DockModel.normalizePosition(dockConfig.position)
+  readonly property string position: DockModel.normalizePosition(dockPosition)
   readonly property bool vertical: DockModel.isVertical(position)
-  readonly property bool autohide: dockConfig.autohide === true
+  readonly property bool autohide: dockAutohide
 
   function setPosition(pos) {
-    var next = Object.assign({}, root.dockConfig, { position: pos })
-    root.userConfigDock = next
-    Util.execDetached("omarchy-dock position " + pos)
+    root.dockPosition = DockModel.normalizePosition(pos)
+    root.saveSettings()
   }
 
   function setAutohide(val) {
-    var next = Object.assign({}, root.dockConfig, { autohide: val })
-    root.userConfigDock = next
-    Util.execDetached("omarchy-dock autohide " + (val ? "on" : "off"))
+    root.dockAutohide = !!val
+    root.saveSettings()
   }
 
   // The dock's order for the session, as desktop ids, set when the user moves
@@ -213,10 +220,6 @@ Item {
   // app the order does not know yet goes at the end. Pins are saved in this
   // order.
   property var order: []
-
-  // A reorder shows at once rather than when the saved config comes back.
-  property var pendingPins: null
-  onDockConfigChanged: pendingPins = null
 
   // Entries that can claim a terminal app's window: those run in a terminal,
   // and those that hand the terminal an app id of their own.
@@ -258,7 +261,7 @@ Item {
   // out until it is. Windows are matched to the desktop entry that claims them.
   readonly property var items: {
     var appsRevision = DesktopEntries.applications.values.length
-    var rawPinned = root.pendingPins || DockModel.pinnedIds(dockConfig, defaultDockConfig)
+    var rawPinned = Array.isArray(root.pinnedApps) ? root.pinnedApps : []
     var pinned = []
     for (var p = 0; p < rawPinned.length; p++) {
       var pEntry = root.resolveDesktopEntry(rawPinned[p])
@@ -433,12 +436,12 @@ Item {
   }
 
   readonly property var pinnedKeys: {
-    var raw = root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)
+    var raw = Array.isArray(root.pinnedApps) ? root.pinnedApps : []
     var resolved = []
     for (var i = 0; i < raw.length; i++) {
       var pEntry = root.resolveDesktopEntry(raw[i])
-      var id = pEntry ? pEntry.id : raw[i]
-      if (resolved.indexOf(id) === -1) resolved.push(id)
+      var id = pEntry ? pEntry.id : DockModel.normalizeId(raw[i])
+      if (id && resolved.indexOf(id) === -1) resolved.push(id)
     }
     return resolved
   }
@@ -471,16 +474,13 @@ Item {
 
   // A reorder shows at once; the saved config catches up after.
   function savePins(pins) {
-    root.pendingPins = pins
-    var next = Object.assign({}, root.dockConfig, { pinned: pins })
-    root.userConfigDock = next
-    var cliPins = pins.map(function(id) {
-      if (id.slice(-8) === ".desktop" && !!DesktopEntries.byId(id)) {
-        return id + ".desktop"
-      }
-      return id
-    })
-    Util.execDetached("omarchy-dock pinned " + cliPins.map(function(id) { return Util.shellQuote(id) }).join(" "))
+    var normalized = []
+    for (var i = 0; i < (pins || []).length; i++) {
+      var id = DockModel.normalizeId(pins[i])
+      if (id && normalized.indexOf(id) === -1) normalized.push(id)
+    }
+    root.pinnedApps = normalized
+    root.saveSettings()
   }
 
   function moveItem(fromIndex, toIndex) {
@@ -504,20 +504,19 @@ Item {
     if (pinned) {
       root.placeAt(canonicalKey, root.shownKeys().length)
     } else {
-      root.pendingPins = root.pinnedKeys.filter(function(other) {
+      var filtered = root.pinnedKeys.filter(function(other) {
         var otherEntry = root.resolveDesktopEntry(other)
         var otherKey = otherEntry ? otherEntry.id : other
         return otherKey !== canonicalKey && other !== key
       })
-      var cliKey = (canonicalKey.slice(-8) === ".desktop" && !!DesktopEntries.byId(canonicalKey))
-        ? canonicalKey + ".desktop" : canonicalKey
-      Util.execDetached("omarchy-dock unpin " + Util.shellQuote(cliKey))
+      root.savePins(filtered)
     }
   }
 
   // Each workspace's layout is read once and cached. It only changes through
-  // the layout commands, which ask the dock to refresh, or a config reload.
+  // the layout state files or a Hyprland config reload.
   property var modes: ({})
+  property var readModes: ({})
   property var pendingModes: []
   property int modeGeneration: 0
   property int modeProcWorkspace: -1
@@ -528,8 +527,9 @@ Item {
   }
 
   function readMode(workspaceId) {
-    if (!(workspaceId >= 1) || root.modes[workspaceId] !== undefined) return
-    if (root.pendingModes.indexOf(workspaceId) === -1) root.pendingModes.push(workspaceId)
+    if (!(workspaceId >= 1) || root.readModes[workspaceId]) return
+    root.readModes[workspaceId] = true
+    root.pendingModes.push(workspaceId)
     root.readNextMode()
   }
 
@@ -542,7 +542,7 @@ Item {
   }
 
   function refresh() {
-    root.modes = ({})
+    root.readModes = ({})
     root.pendingModes = []
     root.modeGeneration++
     var monitors = Hyprland.monitors.values
@@ -556,7 +556,7 @@ Item {
   }
 
   function ensureDockBlur() {
-    Quickshell.execDetached(["hyprctl", "eval", "hl.layer_rule({ match = { namespace = \"^omarchy-dock$\" }, blur = true, ignore_alpha = 0.05 })"])
+    Quickshell.execDetached(["hyprctl", "eval", "hl.layer_rule({ match = { namespace = \"^betterdock$\" }, blur = true, ignore_alpha = 0.05 })"])
   }
 
   Component.onCompleted: {
@@ -571,7 +571,11 @@ Item {
       onStreamFinished: {
         var mode = text.trim()
         // A read that started before a refresh may predate the change.
-        if (!mode || root.modeProcGeneration !== root.modeGeneration) return
+        if (root.modeProcGeneration !== root.modeGeneration) return
+        if (!mode) {
+          delete root.readModes[root.modeProcWorkspace]
+          return
+        }
         var next = Object.assign({}, root.modes)
         next[root.modeProcWorkspace] = mode
         root.modes = next
@@ -579,6 +583,30 @@ Item {
     }
     // Deferred: the process still reports running while it signals exit.
     onExited: Qt.callLater(root.readNextMode)
+  }
+
+  FileView {
+    id: layoutNotificationWatch
+    path: Quickshell.env("HOME") + "/.local/state/omarchy/workspace-layout-notification"
+    watchChanges: true
+    preload: false
+    printErrors: false
+    onFileChanged: {
+      reload()
+      root.refresh()
+    }
+  }
+
+  FileView {
+    id: layoutDefaultWatch
+    path: Quickshell.env("HOME") + "/.local/state/omarchy/workspace-layouts/default.lua"
+    watchChanges: true
+    preload: false
+    printErrors: false
+    onFileChanged: {
+      reload()
+      root.refresh()
+    }
   }
 
   Connections {
@@ -601,21 +629,6 @@ Item {
     function refresh(): void { root.refresh() }
     function apps(): void { appGrid.toggle() }
     function settings(): void { root.openSettings() }
-  }
-
-  ShellIpc {
-    target: "omarchy.dock"
-
-    // The layout commands call this after changing a workspace's mode.
-    function refresh(): void { root.refresh() }
-    function apps(): void { appGrid.toggle() }
-  }
-
-  ShellIpc {
-    target: "myfryll.dock"
-
-    function refresh(): void { root.refresh() }
-    function apps(): void { appGrid.toggle() }
   }
 
   // An app dragged out of the app grid: the grid holds the pointer and

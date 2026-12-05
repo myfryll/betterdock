@@ -195,9 +195,9 @@ PanelWindow {
     return Math.max(window.gap, Math.min(window.height - popup.height - window.gap, center - popup.height / 2))
   }
 
-  visible: !remapGuard.remapping
+  visible: true
   color: "transparent"
-  WlrLayershell.namespace: "omarchy-dock"
+  WlrLayershell.namespace: "betterdock"
   WlrLayershell.layer: WlrLayer.Top
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
   // Kept clear of the bar's reserved edge, without reserving one of its own:
@@ -254,11 +254,6 @@ PanelWindow {
         else hideTimer.restart()
       }
     }
-  }
-
-  ScreenMoveRemap {
-    id: remapGuard
-    window: window
   }
 
   HyprlandFocusGrab {
@@ -740,10 +735,10 @@ PanelWindow {
       // Section: Position options (Top, Bottom, Left, Right)
       Repeater {
         model: [
-          ["top", "↑", Commons.I18n.t("dock.positionTop")],
-          ["bottom", "↓", Commons.I18n.t("dock.positionBottom")],
-          ["left", "←", Commons.I18n.t("dock.positionLeft")],
-          ["right", "→", Commons.I18n.t("dock.positionRight")]
+          ["top", "↑", window.dock ? window.dock.tr("positionTop") : "Top"],
+          ["bottom", "↓", window.dock ? window.dock.tr("positionBottom") : "Bottom"],
+          ["left", "←", window.dock ? window.dock.tr("positionLeft") : "Left"],
+          ["right", "→", window.dock ? window.dock.tr("positionRight") : "Right"]
         ]
 
         delegate: MenuRow {
@@ -756,8 +751,6 @@ PanelWindow {
           onTriggered: {
             if (window.dock && typeof window.dock.setPosition === "function") {
               window.dock.setPosition(modelData[0])
-            } else {
-              Util.execDetached("omarchy-dock position " + modelData[0])
             }
           }
         }
@@ -775,13 +768,11 @@ PanelWindow {
       MenuRow {
         visible: window.settingsMenu
         symbol: "⇥"
-        text: Commons.I18n.t("dock.autoHide")
+        text: window.dock ? window.dock.tr("autoHide") : "Auto-hide"
         checked: window.autohide
         onTriggered: {
           if (window.dock && typeof window.dock.setAutohide === "function") {
             window.dock.setAutohide(!window.autohide)
-          } else {
-            Util.execDetached("omarchy-dock autohide " + (window.autohide ? "off" : "on"))
           }
         }
       }
@@ -811,7 +802,7 @@ PanelWindow {
       MenuRow {
         visible: menu.hasEntry && menu.running
         symbol: "+"
-        text: Commons.I18n.t("dock.newWindow")
+        text: window.dock ? window.dock.tr("newWindow") : "New Window"
         onTriggered: window.dock.launch(menu.item)
       }
 
@@ -819,7 +810,9 @@ PanelWindow {
       MenuRow {
         visible: menu.hasEntry
         symbol: menu.item && menu.item.pinned ? "✕" : "📌"
-        text: menu.item && menu.item.pinned ? Commons.I18n.t("dock.removeFromDock") : Commons.I18n.t("dock.keepInDock")
+        text: menu.item && menu.item.pinned
+          ? (window.dock ? window.dock.tr("removeFromDock") : "Remove from Dock")
+          : (window.dock ? window.dock.tr("keepInDock") : "Keep in Dock")
         onTriggered: window.dock.setPinned(menu.item.key, !menu.item.pinned)
       }
 
@@ -835,7 +828,7 @@ PanelWindow {
       MenuRow {
         visible: menu.running
         symbol: "⏻"
-        text: Commons.I18n.t("dock.quit")
+        text: window.dock ? window.dock.tr("quit") : "Quit"
         isDanger: true
         onTriggered: window.dock.quit(menu.item)
       }

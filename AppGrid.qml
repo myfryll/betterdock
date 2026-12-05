@@ -12,6 +12,10 @@ Item {
   property var appLibrary: null
   property var dock: null
 
+  function tr(key, fallback) {
+    return root.dock && typeof root.dock.tr === "function" ? root.dock.tr(key) : fallback
+  }
+
   property bool opened: false
   // While an app is dragged out toward the dock, the grid steps aside so the
   // dock shows through, and the app's icon follows the pointer. The grid keeps
@@ -169,7 +173,7 @@ Item {
   OverlayWindow {
     id: panel
     shown: root.opened
-    WlrLayershell.namespace: "omarchy-dock-apps"
+    WlrLayershell.namespace: "betterdock-apps"
     Rectangle {
       anchors.fill: parent
       color: Commons.Color.menu.scrim
@@ -218,8 +222,9 @@ Item {
         anchors.fill: parent
         opened: !!root.uninstallEntry
         z: 10
-        message: Commons.I18n.t("common.uninstallConfirm").arg(root.uninstallEntry && root.appLibrary ? root.appLibrary.entryName(root.uninstallEntry) : "")
-        confirmText: Commons.I18n.t("common.uninstall")
+        message: root.tr("uninstallConfirm", "Uninstall %1?").arg(root.uninstallEntry && root.appLibrary ? root.appLibrary.entryName(root.uninstallEntry) : "")
+        cancelText: root.tr("cancel", "Cancel")
+        confirmText: root.tr("uninstall", "Uninstall")
         background: Commons.Color.menu.background
         foreground: Commons.Color.menu.text
         scrim: Commons.Color.menu.scrim
@@ -292,7 +297,7 @@ Item {
             anchors.rightMargin: Style.spacing.controlPaddingX
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
-            text: root.filterText || Commons.I18n.t("dock.searchApps")
+            text: root.filterText || root.tr("searchApps", "Search apps…")
             color: Commons.Color.menu.text
             opacity: root.filterText ? 1 : 0.58
             font.family: Style.font.menuFamily
@@ -408,7 +413,7 @@ Item {
             anchors.centerIn: parent
             visible: root.apps.length === 0
             textFormat: Text.PlainText
-            text: Commons.I18n.t("dock.noAppsMatch").arg(root.filterText)
+            text: root.tr("noAppsMatch", "No apps match “%1”").arg(root.filterText)
             color: Commons.Color.menu.text
             opacity: 0.7
             font.family: Style.font.menuFamily
@@ -458,7 +463,7 @@ Item {
         width: menu.width - menu.contentLeftInset - menu.contentRightInset
 
         MenuRow {
-          text: Commons.I18n.t("dock.open")
+          text: root.tr("open", "Open")
           onTriggered: {
             var entry = menu.entry
             root.close()
@@ -469,7 +474,7 @@ Item {
 
         MenuRow {
           visible: !!root.dock
-          text: menu.pinned ? Commons.I18n.t("dock.removeFromDock") : Commons.I18n.t("dock.keepInDock")
+          text: menu.pinned ? root.tr("removeFromDock", "Remove from Dock") : root.tr("keepInDock", "Keep in Dock")
           onTriggered: {
             if (root.dock && menu.entry) root.dock.setPinned(String(menu.entry.id || ""), !menu.pinned)
             root.menuEntry = null
@@ -477,7 +482,7 @@ Item {
         }
 
         MenuRow {
-          text: Commons.I18n.t("dock.uninstall")
+          text: root.tr("uninstall", "Uninstall")
           onTriggered: root.requestUninstall(menu.entry)
         }
       }

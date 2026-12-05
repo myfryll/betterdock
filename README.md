@@ -12,6 +12,7 @@ Unlike the default fully transparent dock, **BetterDock** features a refined, se
 
 ## Features
 
+- **Fully Independent from Built-in Dock**: Runs standalone on Omarchy 4.6+ with its own config (`~/.config/omarchy/betterdock.json` for position, auto-hide, pinned apps, and appearance), dedicated Wayland layer namespaces, dedicated IPC (`myfryll.betterdock`), and built-in EN/RU translations — without touching `shell.json` or calling `omarchy-dock`.
 - **Theme-Integrated Style**: A subtle, semi-translucent dark capsule with an accent-colored border and gentle drop shadow that matches your active Omarchy theme.
 - **Dedicated Settings Window**: Configure opacity, corner radius, icon scale, full-width mode, floating island panel, icon alignment, hover magnification, and language (English/Russian) right from a native GUI.
 - **Smart Discoverability Tooltip**: Hovering over the 9-dots button reveals a subtle tooltip showing the shortcut to settings.
@@ -78,9 +79,10 @@ You can open the graphical settings window in any of three ways:
 
 ### CLI Management
 ```bash
-omarchy-dock-settings               # Open graphical settings window
-omarchy dock position [bottom|top|left|right]  # Set dock position
-omarchy dock autohide [on|off|toggle]          # Toggle auto-hide
+omarchy-dock-settings                        # Open graphical settings window
+omarchy-shell myfryll.betterdock settings    # Open settings via Shell IPC
+omarchy-shell myfryll.betterdock apps        # Toggle the integrated app grid
+omarchy-shell myfryll.betterdock refresh     # Refresh workspace layout state
 ```
 
 ---
@@ -108,6 +110,7 @@ omarchy plugin remove myfryll.betterdock
 
 ### Основные возможности
 
+- **Полная независимость от встроенного дока**: Работает автономно на Omarchy 4.6+ со своим конфигом (`~/.config/omarchy/betterdock.json` для позиции, автоскрытия, закреплённых приложений и стиля), собственными Wayland layer namespaces, отдельным IPC (`myfryll.betterdock`) и встроенной EN/RU-локализацией — без обращения к `shell.json` и CLI `omarchy-dock`.
 - **Стиль в тон системы**: Полупрозрачная темная капсула с акцентным бордером, идеально гармонирующая с виджетами и темами Omarchy.
 - **Полноценное окно настроек**: Графический интерфейс для настройки прозрачности, скругления, масштаба значков, полноразмерного и плавающего режима, выравнивания и эффектов с поддержкой двух языков (EN/RU).
 - **Умная подсказка при наведении**: При наведении курсора на кнопку меню приложений (9 точек) показывается аккуратная подсказка о переходе в настройки по правому клику.
@@ -174,9 +177,10 @@ omarchy restart shell
 
 #### Управление через консоль (CLI)
 ```bash
-omarchy-dock-settings               # Открыть графическое окно настроек
-omarchy dock position [bottom|top|left|right]  # Задать расположение панели
-omarchy dock autohide [on|off|toggle]          # Включить/выключить авто-скрытие
+omarchy-dock-settings                        # Открыть графическое окно настроек
+omarchy-shell myfryll.betterdock settings    # Открыть настройки через Shell IPC
+omarchy-shell myfryll.betterdock apps        # Открыть/закрыть сетку приложений
+omarchy-shell myfryll.betterdock refresh     # Обновить состояние layout воркспейсов
 ```
 
 ---

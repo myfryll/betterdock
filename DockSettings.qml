@@ -35,7 +35,7 @@ Item {
   OverlayWindow {
     id: dialogOverlay
     shown: root.isOpened
-    WlrLayershell.namespace: "omarchy-dock-settings"
+    WlrLayershell.namespace: "betterdock-settings"
 
     onShownChanged: {
       if (shown) {
