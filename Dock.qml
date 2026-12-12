@@ -84,10 +84,11 @@ Item {
   property bool hideOnMaximized: true
   property bool fullWidth: false
   property bool floatingPanel: false
-  property bool allWorkspaces: false
+  property bool allWorkspaces: true
   property string dockPosition: "bottom"
   property bool dockAutohide: false
-  property var pinnedApps: []
+  readonly property var defaultPinnedApps: ["folio", "omarchy-browser", "omarchy-terminal", "omarchy-agent", "omacalc", "omawrite", "cliamp", "Game Vibes"]
+  property var pinnedApps: defaultPinnedApps.slice()
   property bool settingsOpened: false
 
   function tr(key) {
@@ -114,6 +115,7 @@ Item {
 
   property bool savePending: false
   property string lastWrittenJson: ""
+  property string inflightWrittenJson: ""
 
   Timer {
     id: saveDebounce
@@ -124,7 +126,14 @@ Item {
 
   Process {
     id: saveProc
-    onExited: {
+    onExited: function(exitCode, exitStatus) {
+      var written = root.inflightWrittenJson
+      root.inflightWrittenJson = ""
+      if (exitCode === 0) {
+        root.lastWrittenJson = written
+      } else {
+        console.warn("BetterDock: failed to save settings, exitCode=" + exitCode)
+      }
       if (root.savePending) {
         root.savePending = false
         Qt.callLater(root.flushSettingsSave)
@@ -193,11 +202,11 @@ Item {
       return
     }
     var jsonStr = root.buildSettingsJson()
-    root.lastWrittenJson = jsonStr
+    root.inflightWrittenJson = jsonStr
     saveProc.command = [
       "bash",
       "-c",
-      "tmp=\"$HOME/.config/omarchy/.betterdock.json.tmp.$$\"; printf '%s\\n' \"$1\" > \"$tmp\" && mv -f \"$tmp\" \"$HOME/.config/omarchy/betterdock.json\"",
+      "dir=\"$HOME/.config/omarchy\"; mkdir -p \"$dir\" || exit 1; tmp=$(mktemp \"$dir/.betterdock.json.XXXXXX\") || exit 1; chmod 600 \"$tmp\" || { rm -f \"$tmp\"; exit 1; }; printf '%s\\n' \"$1\" > \"$tmp\" || { rm -f \"$tmp\"; exit 1; }; mv -f \"$tmp\" \"$dir/betterdock.json\" || { rm -f \"$tmp\"; exit 1; }",
       "bash",
       jsonStr
     ]
@@ -224,7 +233,7 @@ Item {
     root.hideOnMaximized = true
     root.fullWidth = false
     root.floatingPanel = false
-    root.allWorkspaces = false
+    root.allWorkspaces = true
     root.dockPosition = "bottom"
     root.dockAutohide = false
     root.saveSettings(true)

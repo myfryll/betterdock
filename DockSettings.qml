@@ -790,7 +790,7 @@ Item {
 
                 CustomToggle {
                   id: wsToggle
-                  checked: root.dock ? root.dock.allWorkspaces : false
+                  checked: root.dock ? root.dock.allWorkspaces : true
                   anchors.verticalCenter: parent.verticalCenter
                   onToggled: {
                     if (root.dock) {
